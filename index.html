@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social BTI | 社会人士社交人格诊断</title>
+    <style>
+        :root { 
+            --primary: #2563eb;    /* 商务蓝 */
+            --bg: #f0f7ff;         /* 微微淡蓝背景 */
+            --card: #ffffff; 
+            --text-main: #0f172a; 
+            --text-gray: #64748b; 
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text-main); line-height: 1.6; }
+        
+        /* 封面页样式 */
+        #cover-page { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; text-align: center; padding: 20px; }
+        .cover-tag { color: var(--primary); font-weight: bold; letter-spacing: 2px; margin-bottom: 10px; font-size: 0.9rem; }
+        .cover-title { font-size: 3rem; font-weight: 900; margin-bottom: 15px; letter-spacing: -1px; }
+        .author-info { color: var(--text-gray); font-size: 0.85rem; margin-bottom: 40px; }
+        
+        .btn-start { background: var(--primary); color: white; border: none; padding: 18px 65px; border-radius: 12px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 12px rgba(37,99,235,0.15); }
+        .btn-start:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(37,99,235,0.25); }
+
+        /* 答题页样式 */
+        #quiz-page { display: none; padding: 30px 15px; max-width: 600px; margin: 0 auto; }
+        .q-card { background: var(--card); padding: 25px; border-radius: 20px; margin-bottom: 20px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .q-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 20px; color: var(--text-main); }
+        .multi-tag { font-size: 0.7rem; background: #dbeafe; color: var(--primary); padding: 2px 8px; border-radius: 4px; margin-left: 8px; vertical-align: middle; }
+        
+        .opt-group { display: flex; flex-direction: column; gap: 12px; }
+        .opt-btn { padding: 16px 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: white; cursor: pointer; text-align: left; transition: 0.2s; font-size: 1rem; color: #334155; }
+        .opt-btn.selected { background: #eff6ff; border-color: var(--primary); color: var(--primary); font-weight: 600; }
+        
+        /* 结果页样式 */
+        #result-page { display: none; padding: 40px 15px; max-width: 650px; margin: 0 auto; }
+        .res-main { background: white; border-radius: 28px; padding: 50px 30px; text-align: center; box-shadow: 0 15px 35px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+        .p-name { font-size: 3.8rem; font-weight: 900; color: var(--primary); margin: 5px 0; letter-spacing: -2px; }
+        .res-quote { font-style: italic; color: var(--text-gray); margin-bottom: 35px; font-size: 1.15rem; }
+        .desc-box { background: #f8fafc; padding: 30px; border-radius: 18px; text-align: left; border-left: 6px solid var(--primary); }
+        .desc-box strong { color: var(--primary); display: block; margin-bottom: 8px; font-size: 1.1rem; }
+        .footer-btn { background: #f1f5f9; color: #475569; width: 100%; margin-top: 35px; padding: 18px; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="cover-page">
+    <div class="cover-tag">ADULT SOCIAL ANALYSIS V3.13</div>
+    <h1 class="cover-title">SOCIAL BTI</h1>
+    <p class="author-info">成年人版 | 探索职场与生活的社交能耗真相</p>
+    <button class="btn-start" onclick="startQuiz()">开始诊断</button>
+</div>
+
+<div id="quiz-page">
+    <div id="questions-container"></div>
+    <div style="text-align:center; padding: 30px 0;">
+        <button id="submit-btn" class="btn-start" style="display:none;" onclick="calculateResult()">生成社会人格报告</button>
+    </div>
+</div>
+
+<div id="result-page">
+    <div class="res-main">
+        <div style="font-size: 0.8rem; color: var(--text-gray); font-weight: 800; letter-spacing: 2px; margin-bottom: 10px;">SOCIAL PERSONALITY REPORT</div>
+        <div id="p-name" class="p-name"></div>
+        <p id="res-quote" class="res-quote"></p>
+        <div class="desc-box">
+            <strong>画像分析 / Profile</strong>
+            <div id="p-desc" style="white-space: pre-line; font-size: 1rem; color: #334155;"></div>
+        </div>
+        <button class="footer-btn" onclick="location.reload()">重新测试</button>
+    </div>
+</div>
+
+<script>
+const WEB3_KEY = "a3db184c-6798-479e-ae2d-885fcacd9492";
+
+const questions = [
+    { q: "1. 你的年龄段是？", options: ["A. 30以下", "B. 30-40", "C. 40-50", "D. 50以上"], weights: [1, 2, 3, 4], dim: 0 },
+    { q: "2. 在目前的社交关系中，你通常扮演什么样的角色？", options: ["A. 组局者", "B. 附和者", "C. 观察者", "D. 弃权者"], weights: [0, 3, 6, 8], dim: 3, multi: true },
+    { q: "3. 疲惫的一天回到家中，你更有可能？", options: ["A. 线下约朋友出来聚聚", "B. 线上和老友聊天", "C. 没人，自我代谢"], weights: [0, 3, 7], dim: 0 },
+    { q: "4. 目前的职场和生活的综合社交状态你感到舒服吗？", options: ["A. 非常舒适", "B. 还不错，想有更多突破", "C. 明显的社交压力", "D. 社交失语状态"], weights: [0, 3, 6, 8], dim: 1 },
+    { q: "5. 面对很欣赏的人，你会主动开启对话吗？", options: ["A. 我会主动开启", "B. 视氛围而定，有可能我会试探下", "C. 我一定等对方开启"], weights: [0, 4, 8], dim: 0 },
+    { q: "6. 你参加集体活动通常是出于什么动机？", options: ["A. 发自内心", "B. 纯商业/资源互换", "C. 纯无聊找点事做", "D. 已经不参加了"], weights: [0, 5, 4, 8], dim: 3 },
+    { q: "7. 同事在非工作时间会联系 or 出去玩吗？", options: ["A. 和大部分同事是朋友", "B. 和同事非工作不联系", "C. 和少数几个同事是朋友", "D. 除了同事没认识的了，只能找他们玩"], weights: [0, 6, 2, 9], dim: 1 },
+    { q: "8. 不得不推掉想去的社交活动邀约时，你的感受是？", options: ["A. 有点小可惜", "B. 推掉了就推掉了呗", "C. 也许我会错过点什么？", "D. 我宁愿忙也不推掉想去的邀约"], weights: [3, 6, 8, 0], dim: 1 },
+    { q: "9. 是否觉得在网络上比在现实中更健谈？", options: ["A. 否", "B. 文字更有安全感", "C. 都不说话", "D. 网络生龙活虎"], weights: [0, 4, 2, 8], dim: 2 },
+    { q: "10. 你大部分生活中的新朋友都是怎么来的？", options: ["A. 同事or因工作认识", "B. 参加陌生社交活动", "C. 参加熟人社交，朋友的朋友", "D. 网络交友"], weights: [4, 1, 2, 6], dim: 3, multi: true },
+    { q: "11. 面对社交网络上的点赞，你的心态是？", options: ["A. 重要反馈", "B. 可有可无", "C. 礼貌回赞"], weights: [1, 4, 7], dim: 2 },
+    { q: "12. 你在不同社交活动下言行一样吗？", options: ["A. 视情况改变言行", "B. 我就是我", "C. 不同场合必变", "D. 我始终保持小透明角色以至于没有改变空间"], weights: [5, 0, 7, 8], dim: 3 },
+    { q: "13. 你的恋爱选择？", options: ["A. 在自己社交圈子里找 or 朋友推荐", "B. 可以接受相亲 or dating app"], weights: [2, 6], dim: 0 },
+    { q: "14. 下班后，社交对你来说？", options: ["A. 不论如何社交很重要，人依旧是社会性动物", "B. 偶尔社交就好，接受一个人的美好生活", "C. 身边有稳定对象/宠物/亲人，不需要额外社交", "D. 社交没啥意义，非利益相关的社交一个不参加"], weights: [0, 4, 6, 9], dim: 1 }
+];
+
+// 成年人职场版文案升级
+const personaData = {
+    GOAT: { 
+        name: "GOAT", 
+        quote: "“群山并不寂寞，因为它们自成世界。”", 
+        desc: "【社交特权者】你是社交食物链的顶端。你不仅掌握了社交主动权，更掌握了随时离席的自由。职场或生活的噪音无法左右你的步调，你能够游刃有余地在“整合资源”和“享受独处”之间切换。" 
+    },
+    ZOMBIE: { 
+        name: "ZOMBIE", 
+        quote: "“微笑是我的工作，沉默是我的下班。”", 
+        desc: "【社交过劳者】你是职场中最典型的“幸存者”。你维持着体面的回复速度，但内心早已是一片荒芜。微笑对你来说是一场高强度的情绪劳动，下班后你最渴望的不是陪伴，而是彻底的“断联”。" 
+    },
+    Examiner: { 
+        name: "Examiner", 
+        quote: "“你的灵魂未通过本轮政审。”", 
+        desc: "【精神审查官】你不是不合群，而是你的“灵魂准入门槛”太高。你极度反感职场中虚伪的寒暄和低质量的利益交换，你在等待真正同种频率的成年人灵魂。对你来说，高质量的独处远胜过低质量的狂欢。" 
+    },
+    Submariner: { 
+        name: "Submariner", 
+        quote: "“别 Cue 我，除非你带了撬棍。”", 
+        desc: "【社交潜水艇】极致的被动主义者。非必要不露头，你通过隐身来保护私人领域不被侵犯。你在特定圈子下能展现深度，但有时也会因为过度隐身而错失职场存在感。" 
+    },
+    Janus: { 
+        name: "Janus", 
+        quote: "“网上谈笑风生，线下查无此人。”", 
+        desc: "【赛博双面人】人格在物理和数字世界间剧烈割裂。线上是思维活跃的领袖，线下是沉默寡言的职员。数字世界是你应对现实压力的避风港，这种割裂感是你保护自我的一种平衡策略。" 
+    },
+    Invisibler: { 
+        name: "Invisibler", 
+        quote: "“我也在场，只是自带隐身滤镜。”", 
+        desc: "【社交背景板】你是最忠实的参与者，提供了极高的情绪价值。你是饭局上的背景板，是群聊里的点赞员。你习惯于顺从集体，却往往在维持“合群”的过程中忽略了自己的发声权。" 
+    }
+};
+
+let userAnswers = Array.from({ length: 14 }, () => null);
+
+function startQuiz() {
+    document.getElementById('cover-page').style.display = 'none';
+    document.getElementById('quiz-page').style.display = 'block';
+    const container = document.getElementById('questions-container');
+    container.innerHTML = '';
+    questions.forEach((q, idx) => {
+        const card = document.createElement('div');
+        card.className = 'q-card';
+        const tag = q.multi ? '<span class="multi-tag">多选</span>' : '';
+        card.innerHTML = `<div class="q-title">${q.q}${tag}</div><div class="opt-group" id="q${idx}"></div>`;
+        container.appendChild(card);
+        q.options.forEach((opt, oIdx) => {
+            const btn = document.createElement('button');
+            btn.className = 'opt-btn'; btn.innerText = opt;
+            btn.onclick = () => selectOption(idx, oIdx);
+            container.querySelector(`#q${idx}`).appendChild(btn);
+        });
+    });
+}
+
+function selectOption(qIdx, oIdx) {
+    const q = questions[qIdx];
+    if (q.multi) {
+        if (!Array.isArray(userAnswers[qIdx])) userAnswers[qIdx] = [];
+        const index = userAnswers[qIdx].indexOf(oIdx);
+        if (index > -1) userAnswers[qIdx].splice(index, 1);
+        else userAnswers[qIdx].push(oIdx);
+    } else {
+        userAnswers[qIdx] = oIdx;
+    }
+    updateUI(qIdx);
+    checkComplete();
+}
+
+function updateUI(qIdx) {
+    const btns = document.querySelectorAll(`#q${qIdx} .opt-btn`);
+    const selection = userAnswers[qIdx];
+    btns.forEach((btn, i) => {
+        const isSelected = Array.isArray(selection) ? selection.includes(i) : selection === i;
+        btn.className = isSelected ? 'opt-btn selected' : 'opt-btn';
+    });
+}
+
+function checkComplete() {
+    const isDone = userAnswers.every(a => a !== null && (!Array.isArray(a) || a.length > 0));
+    if (isDone) document.getElementById('submit-btn').style.display = 'inline-block';
+}
+
+function calculateResult() {
+    let total = 0; let dims = [0, 0, 0, 0];
+    userAnswers.forEach((ans, i) => {
+        let weight = 0;
+        if (Array.isArray(ans)) {
+            ans.forEach(ai => weight += questions[i].weights[ai]);
+            weight = Math.min(weight, 12); // 多选题权重封顶
+        } else {
+            weight = questions[i].weights[ans];
+        }
+        total += weight;
+        dims[questions[i].dim] += weight;
+    });
+
+    let key = "";
+    if (total < 35) key = "GOAT";
+    else if (total >= 75) key = "ZOMBIE";
+    else {
+        const maxD = dims.indexOf(Math.max(...dims));
+        key = ["Examiner", "Submariner", "Janus", "Invisibler"][maxD];
+    }
+    showResult(key, total);
+}
+
+function showResult(key, total) {
+    document.getElementById('quiz-page').style.display = 'none';
+    document.getElementById('result-page').style.display = 'block';
+    window.scrollTo(0,0);
+    const p = personaData[key] || personaData.Invisibler;
+    document.getElementById('p-name').innerText = p.name;
+    document.getElementById('res-quote').innerText = p.quote;
+    document.getElementById('p-desc').innerText = p.desc;
+
+    // 数据上传
+    const logData = { access_key: WEB3_KEY, subject: `ADULT_SBTI: ${key}`, Total: total };
+    userAnswers.forEach((a, i) => {
+        logData[`Q${i+1}`] = Array.isArray(a) ? a.map(v=>questions[i].options[v]).join('|') : questions[i].options[a];
+    });
+
+    fetch("https://api.web3forms.com/submit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(logData)
+    });
+}
+</script>
+</body>
+</html>
